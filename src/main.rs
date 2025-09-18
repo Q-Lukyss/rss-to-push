@@ -14,16 +14,18 @@ fn main() {
     dotenv().ok();
     let url : String = env::var("URL").expect("URL doit etre défini dans .env");
     let mut count: u16 = 0;
-    let mut feed = get_rss_feed(URL);
+    let mut feed = get_rss_feed(&url);
     let mut last_news_id = set_latest_news_id(&feed);
 
+    // test_send_ntfy_latest_from_feed(&feed.entries[0]);
+
     loop {
-        feed = get_rss_feed(URL);
+        feed = get_rss_feed(&url);
         let news = get_latest_news(&feed, &last_news_id); 
         if !news.is_empty() {
             last_news_id = set_latest_news_id(&feed);
+            send_news_to_mobile(news);
         }
-        send_news_to_mobile(news);
         sleep(Duration::from_secs(60));
         count += 1;
         println!("Itération : {count}")
@@ -56,9 +58,38 @@ fn set_latest_news_id(feed : &Feed) -> String {
 }
 
 fn send_news_to_mobile(news : Vec<Entry>){
-    println!("News {news:#?}")
+    println!("News {news:#?}");
+    ntfy_adapter(&news);
 }
 
-fn ntfy_adapter(){
-    todo!()
+fn ntfy_adapter(news : &Vec<Entry>){
+    let channel: String = env::var("CHANNEL").expect("CHANNEL doit etre défini dans .env");
+    
+    news
+        .iter()
+        .cloned()
+        .rev()
+        .map(|x| {
+            reqwest::blocking::Client::new()
+                .post(format!("https://ntfy.sh/{channel}"))
+                .header("Title", x.title.expect("Il devrait y avoir un titre").content)
+                .header("Actions", format!("view, Ouvrir, {}", x.links[0].href))
+                .body(x.summary.clone().expect("Summary doit etre non vide").content)
+                .send()
+        }).for_each(|result| {
+            if let Err(err) = result {
+                eprintln!("Erreur lors de l'envoi à ntfy : {err}");
+            }
+        })
+}
+
+fn test_send_ntfy_latest_from_feed(news : &Entry){
+    let channel: String = env::var("CHANNEL").expect("CHANNEL doit etre défini dans .env");
+
+    let _ = reqwest::blocking::Client::new()
+                .post(format!("https://ntfy.sh/{channel}"))
+                .header("Title", news.title.clone().expect("Il devrait y avoir un titre").content)
+                .header("Actions", format!("view, Ouvrir, {}", news.links[0].href))
+                .body(news.summary.clone().expect("Summary doit etre non vide").content)
+                .send();
 }
