@@ -7,9 +7,12 @@ use std::{thread::sleep, time::Duration};
 // on le parse dans notification adapter et on l'envoie sur ntfy
 use feed_rs::{model::{Entry, Feed}, parser};
 use reqwest;
+use std::env;
+use dotenvy::dotenv;
 
 fn main() {
-    const URL : &str= "https://www.fdesouche.com/feed/";
+    dotenv().ok();
+    let url : String = env::var("URL").expect("URL doit etre défini dans .env");
     let mut count: u16 = 0;
     let mut feed = get_rss_feed(URL);
     let mut last_news_id = set_latest_news_id(&feed);
